@@ -1,0 +1,70 @@
+{
+  "seed": 42,
+  "features": [
+    "CPPS",
+    "HNR",
+    "Shimmer (local)",
+    "Shimmer (local_dB)",
+    "LTAS Slope",
+    "LTAS Tilt"
+  ],
+  "segments": 1013,
+  "participants": 37,
+  "input_sha256": "7c50a7705812eaf7b0ab0d2f6acf706f075dafa198df986c251bee663b68bb94",
+  "evaluation": "5-fold StratifiedGroupKFold; fixed initial settings; no tuning or independent test",
+  "svm": {
+    "C": 1.0,
+    "break_ties": false,
+    "cache_size": 200,
+    "class_weight": null,
+    "coef0": 0.0,
+    "decision_function_shape": "ovr",
+    "degree": 3,
+    "gamma": "scale",
+    "kernel": "rbf",
+    "max_iter": -1,
+    "probability": false,
+    "random_state": null,
+    "shrinking": true,
+    "tol": 0.001,
+    "verbose": false
+  },
+  "random_forest": {
+    "bootstrap": true,
+    "ccp_alpha": 0.0,
+    "class_weight": null,
+    "criterion": "gini",
+    "max_depth": null,
+    "max_features": "sqrt",
+    "max_leaf_nodes": null,
+    "max_samples": null,
+    "min_impurity_decrease": 0.0,
+    "min_samples_leaf": 1,
+    "min_samples_split": 2,
+    "min_weight_fraction_leaf": 0.0,
+    "monotonic_cst": null,
+    "n_estimators": 200,
+    "n_jobs": 1,
+    "oob_score": false,
+    "random_state": 42,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "knn": {
+    "algorithm": "auto",
+    "leaf_size": 30,
+    "metric": "minkowski",
+    "metric_params": null,
+    "n_jobs": null,
+    "n_neighbors": 5,
+    "p": 2,
+    "weights": "uniform"
+  },
+  "standardization": "Training-fold StandardScaler for SVM and k-NN; no scaling for Random Forest",
+  "versions": {
+    "python": "3.14.2",
+    "numpy": "2.3.5",
+    "pandas": "2.2.3",
+    "scikit-learn": "1.8.0"
+  }
+}
