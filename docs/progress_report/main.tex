@@ -180,7 +180,10 @@ Since the representation is already compact, we retain all six features in the m
 \section{Implementation}
 
 We implemented the classification pipeline in Python, using pandas and NumPy for data
-preparation, scikit-learn for modelling, and Matplotlib for visualization. We compare a majority-class baseline, a Support Vector Machine (SVM), a Random Forest (200 trees, default settings) and $k$-Nearest Neighbours ($k=5$, standardized features). We used a
+preparation, scikit-learn for modelling, and Matplotlib for visualization. We compare a
+majority-class baseline, an original untuned Support Vector Machine (SVM), a Random
+Forest with 200 trees, and $k$-Nearest Neighbours ($k=5$). We also evaluate nested SVM
+tuning and class weighting separately in Section~\ref{sec:progress}. We used a
 fixed random seed of 42 to make the cross-validation splits reproducible.
 
 \paragraph{Data checks.}
@@ -201,23 +204,45 @@ recording task and segment identifiers are kept as metadata. These identifiers a
 excluded from the model inputs, and we checked that features, labels, and metadata remain
 aligned.
 
-\paragraph{SVM.}
-Our SVM uses a radial basis function (RBF) kernel, which lets it represent nonlinear
+\paragraph{Original SVM.}
+Our original SVM uses a RBF kernel which lets it represent nonlinear
 relationships between acoustic measurements and class labels. We combine
 \texttt{StandardScaler} and scikit-learn's \texttt{SVC} in a single pipeline. For each
 fold, the scaler learns feature means and standard deviations only from the training data
 and applies the same transformation to the validation data, so information from the
-validation participants cannot influence standardization. We used fixed settings of
+validation participants cannot influence standardization. For this untuned comparison,
+we used fixed settings of
 $C=1.0$, \texttt{gamma="scale"}, and an optimization tolerance of 0.001, with no class
 weighting, feature selection, or hyperparameter tuning. The parameter $C$ controls the
 trade-off between a wide classification margin and penalizing margin violations, while
 gamma controls the influence of each training observation in the RBF kernel. The learning
 objective combines margin regularization with hinge loss, which penalizes incorrect
-predictions and predictions that fall within the margin.
+predictions and predictions that fall within the margin. The implementation uses
+LIBSVM's sequential minimal optimization (SMO)-type decomposition method to solve the
+dual quadratic optimization problem. The later nested experiment selects $C$, gamma,
+and class weighting within inner training folds, while retaining the original SVM as
+a reference.
+
+\paragraph{Random Forest.}
+We trained a Random Forest with 200 decision trees, using bootstrap samples of the
+training segments and a random subset of features at each split
+(\texttt{max\_features="sqrt"}). Each tree learns splits that reduce Gini impurity,
+making the resulting groups more homogeneous in their class labels. To predict a
+segment's label, the forest averages the class probabilities from its trees and selects
+the class with the highest average probability. We used a fixed random seed of 42,
+without class weighting or hyperparameter tuning. The trees use unscaled features
+because their threshold-based splits do not require standardization.
+
+\paragraph{$k$-Nearest Neighbours.}
+Our $k$-NN pipeline first standardizes the features using only the training fold, then
+finds the five nearest training segments using Euclidean distance. Each neighbour has
+equal weight, and the majority label determines the prediction. Unlike the SVM,
+$k$-NN stores the training examples rather than minimizing a loss through an iterative
+optimization procedure. We used a fixed $k=5$ without tuning the neighbour count.
 
 \paragraph{Baseline and training procedure.}
 For comparison we implemented a \texttt{DummyClassifier} that predicts the most frequent
-label in each training fold. Both approaches are evaluated with a shared function that
+label in each training fold. All models are evaluated with a shared function that
 creates a fresh estimator for each fold, fits it on the training segments, and records
 predictions for the held-out segments. All five SVM fits converged. We save fold
 assignments, evaluation metrics, predictions, model settings, package versions, and
@@ -401,7 +426,8 @@ stable optimum. Because the outer folds had been inspected before tuning, we
 treat this as exploratory evidence rather than a final estimate.
 
 \begin{table}[t]
-\centering\small
+\centering\scriptsize
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lcccc}
 \hline
 Model & Acc. & Bal.\ acc. & PD recall & Part.\ acc.\\
@@ -416,7 +442,7 @@ Tuned SVM (balanced) & 0.609 & 0.604 & \textbf{0.579} & 0.649\\
 \caption{Mean over 5 participant-grouped folds. Part.\ acc.\ is accuracy
 after majority vote over each participant's segments.}
 \label{tab:results}
-\end{table*}
+\end{table}
 
 \section{Error Analysis}
 \label{sec:errors}
@@ -480,7 +506,7 @@ including splitting the recordings and running Praat on the segments. He also wr
 introduction and the dataset and feature-extraction sections of this report.
 
 \textbf{Momina} helped develop and implement the SVM classification pipeline, including
-data cleaning, participant-separated cross-validation, and the majority-class baseline. She
+data cleaning, participant-separated cross-validation,the majority-class baseline, and the SVM, Random Forest, and k-NN comparisons. She
 also helped write and refine the progress report.
 
 \textbf{Yara} carried out the exploratory feature analysis, the feature ablation and permutation importance, and the cross-model error analysis, and merged the report in \LaTeX.
