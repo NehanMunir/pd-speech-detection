@@ -113,6 +113,18 @@ scores from the file name, and the paths to the RT and SD segment folders. Segme
 numbered from 0 (\texttt{0.wav}, \texttt{1.wav}, \dots). The result is 1,013 segments
 (Table~\ref{tab:data}), of which 595 are HC and 418 are PD, with 507 RT and 506 SD segments.
 
+\paragraph{Speaker filtering.}
+The recordings contained a lot of silence and interviewer prompting. To remove
+them, we used \texttt{pyannote}, a PyTorch-based speaker diarization toolkit,
+with pretrained weights from Hugging Face. It gives timestamps for each
+speaker, and we assumed that the participant is the speaker who talks the
+most, keeping only that speaker's audio. This reduced the 1{,}013 initial
+segments to about 620 (619 in our final data) and makes it much more likely
+that the audio comes from the participant, although the assumption can fail
+for some recordings. The first-stage results in this report use the original
+1{,}013 segments; the second stage (Section~\ref{sec:stage2}) uses the
+filtered audio.
+
 \begin{table}[t]
   \centering
   \small
@@ -176,6 +188,16 @@ Each segment is therefore a six-dimensional numerical vector paired with a binar
 
 Since the representation is already compact, we retain all six features in the main models and test the effect of removing features in an ablation (Section~\ref{sec:ablation}).
 
+\paragraph{Expanded feature set.}
+The first model used only the six hand-selected AVQI features, expecting the
+model to learn weights similar to the AVQI formula. This did not give the best
+results, so we extracted 41 features with Praat from the filtered audio (no
+silence or other speakers). Some of the added features were ones we had not
+selected for the first model; others, such as formant measures, come from
+algorithms built into Praat, for example Burg's method. We used L1 (Lasso)
+regularization, which sets the weights of unhelpful features to zero; about 13
+of the 41 features received a weight of zero.
+
 %------------------------------------------------------------------
 \section{Implementation}
 
@@ -222,6 +244,36 @@ LIBSVM's sequential minimal optimization (SMO)-type decomposition method to solv
 dual quadratic optimization problem. The later nested experiment selects $C$, gamma,
 and class weighting within inner training folds, while retaining the original SVM as
 a reference.
+
+\paragraph{SVM with L1 feature selection.}
+Because we moved from six hand-picked features to extracting as many as
+possible, we tested whether some of the 41 features were redundant. We compared
+L1 (Lasso) and L2 (Ridge) regularization on standardized features
+(Figures~\ref{fig:lassopaths} and~\ref{fig:lassocoef}). L1 can drive
+coefficients exactly to zero, whereas L2 only shrinks them, and 13 of the
+41 features ended up with coefficients at or near zero. In the final pipeline
+we standardize the features, fit a logistic regression with an L1 penalty
+(\texttt{l1\_ratio=1}) to drop the features it assigns zero weight, and then
+train the SVM on the remaining features. This removed 13 features (about
+32\%) and raised accuracy by 0.005 (Section~\ref{sec:stage2},
+Table~\ref{tab:stage2}). That difference is one or two segments, so we read
+it as similar performance with fewer features rather than as an improvement.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{lasso_paths.png}
+\caption{Coefficient paths for L1 and L2 regularization as the regularization
+strength $\lambda$ increases (stronger regularization to the right).}
+\label{fig:lassopaths}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{lasso_coefficients.png}
+\caption{Coefficients of the 41 standardized features without regularization
+(``normal''), with L1 (Lasso) and with L2 (Ridge).}
+\label{fig:lassocoef}
+\end{figure*}
 
 \paragraph{Random Forest.}
 We trained a Random Forest with 200 decision trees, using bootstrap samples of the
@@ -391,6 +443,50 @@ features are small relative to fold-to-fold variation. We therefore read the
 results as evidence that LTAS Slope carries most of the usable signal, and that
 the shimmer and HNR features are largely redundant, rather than as a precise
 ranking.
+
+\subsection{Second stage: speaker-filtered audio and expanded features}
+\label{sec:stage2}
+
+The first-stage recordings contained silence and interviewer speech. To
+remove them, we ran speaker diarization with \texttt{pyannote}, assumed that
+the participant is the speaker who talks the most, and kept only that
+speaker's audio. This reduced the data from 1{,}013 to 619 ten-second segments
+(374 HC and 245 PD). Because the assumption can fail, we expect the remaining
+audio to be mostly, but not guaranteed to be entirely, the participant. We
+then extracted 41 Praat features (the original six plus, among others, pitch,
+jitter, formant and intensity measures) and fitted an SVM with and without
+L1 (Lasso) regularization on the same participant-separated folds.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\hline
+Model & Acc. & Bal.\ acc. & PD recall\\
+\hline
+Majority baseline & 0.604 & 0.500 & 0.000\\
+SVM (RBF) & 0.840 & 0.825 & 0.751\\
+SVM + Lasso, $a=0.01$ & 0.840 & 0.825 & 0.755\\
+SVM + Lasso, $a=0.1$ & 0.845 & 0.829 & 0.755\\
+SVM + Lasso, $a=0.3$ & 0.845 & 0.829 & 0.755\\
+\hline
+\end{tabular}
+\caption{Segment-level results on the 619 speaker-filtered segments.}
+\label{tab:stage2}
+\end{table}
+
+On the filtered data, balanced accuracy rose from 0.617 to 0.825 for the
+SVM (Table~\ref{tab:stage2}). Lasso changed performance by at most about
+0.005, which corresponds to one or two segments, so we do not claim that
+regularization improved the model. Because the filtering and the larger
+feature set changed together, we cannot say which caused the improvement; a
+run of the original six features on the filtered segments would separate the
+two. The regularization strengths were compared on the same folds used for
+evaluation, so the Lasso rows may be slightly optimistic. The stage-1 ablation
+and error analysis in this report use the original 1{,}013 segments and are
+not directly comparable with these numbers. Pitch-related features can also
+depend on speaker sex, and we have not yet checked whether this contributes.
+
 %------------------------------------------------------------------
 
 
@@ -406,10 +502,11 @@ tuning experiment for the SVM, a feature ablation with permutation importance
 (Section~\ref{sec:ablation}), and the error analysis below.
 
 \paragraph{Differences from the plan.} We did not apply data augmentation or
-automatic feature selection. Tuning did not help (below), so the final model
-is the untuned SVM. We have not yet extended the feature set beyond the six
-Praat features, which is the most likely route to improvement
-(Section~\ref{sec:errors}).
+automatic feature selection beyond the Lasso experiment in
+Section~\ref{sec:stage2}. Tuning did not help (below), so the best model on the
+first-stage data is the untuned SVM. Our second stage extends the feature set to
+41 Praat features on speaker-filtered audio (Section~\ref{sec:stage2}), which
+gave the highest scores we observed.
 
 \paragraph{Hyperparameter tuning.}
 To test whether the SVM was under-tuned, we ran a nested participant-grouped
@@ -447,7 +544,8 @@ after majority vote over each participant's segments.}
 \section{Error Analysis}
 \label{sec:errors}
 We analysed out-of-fold predictions of the SVM, Random Forest and k-NN,
-labelling each participant by the majority vote of their segments.
+labelling each participant by the majority vote of their segments. This analysis
+uses the first-stage predictions on the original 1{,}013 segments.
 
 \paragraph{Errors concentrate in the same participants.}
 15 of 21 healthy participants are classified correctly by all three models,
@@ -502,11 +600,12 @@ few points should therefore not be over-interpreted.
 \section*{Team Contributions}
 
 \textbf{Nehan} worked on the preprocessing and feature extraction for this project,
-including splitting the recordings and running Praat on the segments. He also wrote the
+including splitting the recordings, speaker filtering with \texttt{pyannote}, running
+Praat on the segments, and extracting and regularizing the expanded 41-feature set. He also wrote the
 introduction and the dataset and feature-extraction sections of this report.
 
 \textbf{Momina} helped develop and implement the SVM classification pipeline, including
-data cleaning, participant-separated cross-validation,the majority-class baseline, and the SVM, Random Forest, and k-NN comparisons. She
+data cleaning, participant-separated cross-validation, the majority-class baseline, and the SVM, Random Forest, and k-NN comparisons. She
 also helped write and refine the progress report.
 
 \textbf{Yara} carried out the exploratory feature analysis, the feature ablation and permutation importance, and the cross-model error analysis, and merged the report in \LaTeX.
