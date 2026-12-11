@@ -48,9 +48,20 @@ def add_praat_features (praat_directory, script_file, wav_file):
         feature_list.remove("")
     print (feature_list)
     feature_counter = 0
-    for feature in ["CPPS","HNR","Shimmer (local)", "Shimmer (local_dB)", "LTAS Slope", "LTAS Tilt"]:
-        feature_val = float(feature_list[feature_counter])
-        feature_dict[feature] = feature_val
+    for feature in ["CPPS","HNR","Shimmer (local)", "Shimmer (local_dB)", "LTAS Slope", "LTAS Tilt", "Median Pitch", "Mean Pitch", "Standard Deviation", 
+                    "Minimum Pitch", "Maximum Pitch", "Number of Pulses", "Number of Periods", "Mean Period", "Standard Deviation of Period", 
+                    "Fraction of Locally Unvoiced Frames", "Number of Voice Breaks", "Degree of Voice Breaks", "Jitter (local)", "Jitter (local, absolute)",
+                    "Jitter (rap)", "Jitter (ppq5)", "Jitter (ddp)", "Shimmer (apq3)", "Shimmer (apq5)", "Shimmer (apq11)", "Shimmer (dda)",
+                    "Mean autocorrelation", "Mean noise-to-harmonics ratio", "Mean of the Points", "Mean of the Curve", "Formant-1 Mean", "Formant-2 Mean",
+                    "Formant-3 Mean", "Formant-1 Standard Deviation", "Formant-2 Standard Deviation", "Formant-3 Standard Deviation", "Minimum Intensity",
+                    "Maximum Intensity", "Range of Intensity", "Mean Intensity", "Intensity Standard Deviation"]:
+        if feature_list[feature_counter] != "--undefined--":
+            feature_val = float(feature_list[feature_counter])
+            feature_dict[feature] = feature_val
+        else: #we want the csv and pd to detect that it is NaN
+            feature_val = None
+            feature_dict[feature] = feature_val
+
         feature_counter += 1
     print (feature_dict)
     return feature_dict    

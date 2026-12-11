@@ -4,18 +4,19 @@ verify_ssl = true
 name = "pypi"
 
 [packages]
-numpy = "==2.3.2"
-packaging = "==25.0"
-pillow = "==11.3.0"
-pycryptodome = "==4.1.0"
-pyparsing = "==3.2.3"
-six = "==1.17.0"
+pandas = "*"
+numpy = "*"
+matplotlib = "*"
+ipython = "*"
+scikit-learn = "*"
+notebook = "*"
 pydub = "*"
 simpleaudio = "*"
-pandas = "*"
 audioop-lts = "*"
-jupyter = "*"
-matplotlib = "*"
-scikit-learn = "*"
+"pyannote.audio" = "*"
+huggingface-hub = "*"
 
 [dev-packages]
+
+[requires]
+python_version = "3.15"

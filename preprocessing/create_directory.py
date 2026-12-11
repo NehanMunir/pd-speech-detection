@@ -96,9 +96,13 @@ def create_dicts ():
             os.makedirs ("PD/"+str(patient), exist_ok=True)
             os.makedirs ("PD/"+str(patient)+"/ReadText", exist_ok=True)
             os.makedirs ("PD/"+str(patient)+"/SpontaneousDialogue", exist_ok=True)
+            os.makedirs ("PD/"+str(patient)+"/ReadTextIso", exist_ok=True)
+            os.makedirs ("PD/"+str(patient)+"/SpontaneousDialogueIso", exist_ok=True)
             #create an easy link to the directories to add splits to
             patients[patient]["rt_split_link"] = parent_directory+"/"+ds_split_tag+"PD/"+str(patient)+"/ReadText"
             patients[patient]["sd_split_link"] = parent_directory+"/"+ds_split_tag+"PD/"+str(patient)+"/SpontaneousDialogue"
+            patients[patient]["rt_iso_link"] = parent_directory+"/"+ds_split_tag+"PD/"+str(patient)+"/ReadTextIso"
+            patients[patient]["sd_iso_link"] = parent_directory+"/"+ds_split_tag+"PD/"+str(patient)+"/SpontaneousDialogueIso"
             if patient < 10:
                 patients[patient]["rt_og_link"] = parent_directory+"/"+"dataset/KCL_DS/ReadText/PD/ID0"+str(patient)+"_"+"pd"+"_"+patients[patient]["hys"]+"_"+patients[patient]["updrs_2"]+"_"+patients[patient]["updrs_3"]+".wav"
                 patients[patient]["sd_og_link"] = parent_directory+"/"+"dataset/KCL_DS/SpontaneousDialogue/PD/ID0"+str(patient)+"_"+"pd"+"_"+patients[patient]["hys"]+"_"+patients[patient]["updrs_2"]+"_"+patients[patient]["updrs_3"]+".wav"
@@ -111,9 +115,13 @@ def create_dicts ():
             os.makedirs ("HC/"+str(patient), exist_ok=True)
             os.makedirs ("HC/"+str(patient)+"/ReadText", exist_ok=True)
             os.makedirs ("HC/"+str(patient)+"/SpontaneousDialogue", exist_ok=True)
+            os.makedirs ("HC/"+str(patient)+"/ReadTextIso", exist_ok=True)
+            os.makedirs ("HC/"+str(patient)+"/SpontaneousDialogueIso", exist_ok=True)
             #create an easy link to the directories to add splits to
             patients[patient]["rt_split_link"] = parent_directory+"/"+ds_split_tag+"HC/"+str(patient)+"/ReadText"
             patients[patient]["sd_split_link"] = parent_directory+"/"+ds_split_tag+"HC/"+str(patient)+"/SpontaneousDialogue"
+            patients[patient]["rt_iso_link"] = parent_directory+"/"+ds_split_tag+"HC/"+str(patient)+"/ReadTextIso"
+            patients[patient]["sd_iso_link"] = parent_directory+"/"+ds_split_tag+"HC/"+str(patient)+"/SpontaneousDialogueIso"
             if patient < 10:
                 patients[patient]["rt_og_link"] = parent_directory+"/"+"dataset/KCL_DS/ReadText/HC/ID0"+str(patient)+"_"+"hc"+"_"+patients[patient]["hys"]+"_"+patients[patient]["updrs_2"]+"_"+patients[patient]["updrs_3"]+".wav"
                 patients[patient]["sd_og_link"] = parent_directory+"/"+"dataset/KCL_DS/SpontaneousDialogue/HC/ID0"+str(patient)+"_"+"hc"+"_"+patients[patient]["hys"]+"_"+patients[patient]["updrs_2"]+"_"+patients[patient]["updrs_3"]+".wav"
