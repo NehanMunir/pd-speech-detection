@@ -17,6 +17,7 @@
 
 import os
 import sys
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -46,7 +47,18 @@ SEED = 42
 np.random.seed(SEED)
 
 # Change this path if the project is moved to another computer.
-DATA_FOLDER = os.getcwd()+"\\dataset\\db"
+# Finding the repo from the notebook folder, repo root, or course workspace.
+START_DIR = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
+REPO_DIR = next((
+    candidate
+    for parent in [START_DIR, *START_DIR.parents]
+    for candidate in [parent, parent / "pd-speech-detection", parent / "Project" / "pd-speech-detection"]
+    if (candidate / "db" / "segment_features.csv").is_file()
+    and (candidate / "preprocessing").is_dir()
+), None)
+if REPO_DIR is None:
+    raise FileNotFoundError("Open the course workspace or repo folder and ensure db/segment_features.csv is present.")
+DATA_FOLDER = REPO_DIR / "db"
 DATA_FILE = os.path.join(DATA_FOLDER, "segment_features.csv")
 
 # Acoustic measurements used as model inputs.

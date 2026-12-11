@@ -1,0 +1,13 @@
+,,HC,PD
+CPPS,mean,8.475,7.67
+CPPS,std,1.93,1.635
+HNR,mean,12.266,12.142
+HNR,std,3.136,3.16
+Shimmer (local),mean,0.104,0.114
+Shimmer (local),std,0.038,0.039
+Shimmer (local_dB),mean,1.009,1.093
+Shimmer (local_dB),std,0.296,0.287
+LTAS Slope,mean,-16.73,-19.964
+LTAS Slope,std,3.913,4.873
+LTAS Tilt,mean,-8.399,-7.692
+LTAS Tilt,std,2.617,2.746

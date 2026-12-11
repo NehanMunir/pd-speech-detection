@@ -1,0 +1,50 @@
+{
+  "seed": 42,
+  "outer_folds": 5,
+  "inner_folds": 3,
+  "selection_metric": "mean inner-fold segment-level balanced accuracy",
+  "parameter_grid": {
+    "svm__C": [
+      0.1,
+      1.0,
+      10.0,
+      100.0
+    ],
+    "svm__gamma": [
+      "scale",
+      0.01,
+      0.1,
+      1.0
+    ],
+    "svm__class_weight": [
+      null,
+      "balanced"
+    ]
+  },
+  "strategies": {
+    "Tuned SVM (unweighted)": "unweighted",
+    "Tuned SVM (balanced)": "balanced",
+    "Tuned SVM (weight selected)": "selected"
+  },
+  "tie_breaking": "First eligible grid candidate with maximal mean inner score",
+  "features": [
+    "CPPS",
+    "HNR",
+    "Shimmer (local)",
+    "Shimmer (local_dB)",
+    "LTAS Slope",
+    "LTAS Tilt"
+  ],
+  "segments": 1013,
+  "participants": 37,
+  "input_sha256": "7c50a7705812eaf7b0ab0d2f6acf706f075dafa198df986c251bee663b68bb94",
+  "evaluation": "Exploratory nested participant-grouped CV; outer folds previously inspected; no independent test",
+  "standardization": "StandardScaler fitted within each inner training split and each outer refit",
+  "class_weights": "Calculated per training fit by SVC when class_weight='balanced'",
+  "versions": {
+    "python": "3.14.2",
+    "numpy": "2.3.5",
+    "pandas": "2.2.3",
+    "scikit-learn": "1.8.0"
+  }
+}

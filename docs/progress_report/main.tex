@@ -15,7 +15,7 @@
 \usepackage{graphicx}
 \usepackage{amsmath}
 
-\title{Group 1 Progress Report:\\Detecting Parkinson's Disease Using Acoustic Characteristics}
+\title{Group 1 Final Report:\\Detecting Parkinson's Disease Using Acoustic Characteristics}
 
 % Add MacIDs here if the course requires email addresses, e.g.
 % 
@@ -173,16 +173,17 @@ We hope the machine learning models can learn a relationship similar to this sco
 
 Each segment is therefore a six-dimensional numerical vector paired with a binary label
 (PD or HC). We keep the participant ID so that segments can be grouped during evaluation.
-Since the representation is already compact, we initially retain all six features, and we
-plan further experiments on whether removing redundant features improves performance.
+
+Since the representation is already compact, we retain all six features in the main models and test the effect of removing features in an ablation (Section~\ref{sec:ablation}).
 
 %------------------------------------------------------------------
 \section{Implementation}
 
 We implemented the classification pipeline in Python, using pandas and NumPy for data
-preparation, scikit-learn for modelling, and Matplotlib for visualization. For this
-progress report we focused on an initial Support Vector Machine (SVM) and a majority-class
-baseline. Random Forest and $k$-Nearest Neighbours remain planned comparisons. We used a
+preparation, scikit-learn for modelling, and Matplotlib for visualization. We compare a
+majority-class baseline, an original untuned Support Vector Machine (SVM), a Random
+Forest with 200 trees, and $k$-Nearest Neighbours ($k=5$). We also evaluate nested SVM
+tuning and class weighting separately in Section~\ref{sec:progress}. We used a
 fixed random seed of 42 to make the cross-validation splits reproducible.
 
 \paragraph{Data checks.}
@@ -203,28 +204,49 @@ recording task and segment identifiers are kept as metadata. These identifiers a
 excluded from the model inputs, and we checked that features, labels, and metadata remain
 aligned.
 
-\paragraph{SVM.}
-Our SVM uses a radial basis function (RBF) kernel, which lets it represent nonlinear
+\paragraph{Original SVM.}
+Our original SVM uses a RBF kernel which lets it represent nonlinear
 relationships between acoustic measurements and class labels. We combine
 \texttt{StandardScaler} and scikit-learn's \texttt{SVC} in a single pipeline. For each
 fold, the scaler learns feature means and standard deviations only from the training data
 and applies the same transformation to the validation data, so information from the
-validation participants cannot influence standardization. We used fixed settings of
+validation participants cannot influence standardization. For this untuned comparison,
+we used fixed settings of
 $C=1.0$, \texttt{gamma="scale"}, and an optimization tolerance of 0.001, with no class
 weighting, feature selection, or hyperparameter tuning. The parameter $C$ controls the
 trade-off between a wide classification margin and penalizing margin violations, while
 gamma controls the influence of each training observation in the RBF kernel. The learning
 objective combines margin regularization with hinge loss, which penalizes incorrect
-predictions and predictions that fall within the margin.
+predictions and predictions that fall within the margin. The implementation uses
+LIBSVM's sequential minimal optimization (SMO)-type decomposition method to solve the
+dual quadratic optimization problem. The later nested experiment selects $C$, gamma,
+and class weighting within inner training folds, while retaining the original SVM as
+a reference.
+
+\paragraph{Random Forest.}
+We trained a Random Forest with 200 decision trees, using bootstrap samples of the
+training segments and a random subset of features at each split
+(\texttt{max\_features="sqrt"}). Each tree learns splits that reduce Gini impurity,
+making the resulting groups more homogeneous in their class labels. To predict a
+segment's label, the forest averages the class probabilities from its trees and selects
+the class with the highest average probability. We used a fixed random seed of 42,
+without class weighting or hyperparameter tuning. The trees use unscaled features
+because their threshold-based splits do not require standardization.
+
+\paragraph{$k$-Nearest Neighbours.}
+Our $k$-NN pipeline first standardizes the features using only the training fold, then
+finds the five nearest training segments using Euclidean distance. Each neighbour has
+equal weight, and the majority label determines the prediction. Unlike the SVM,
+$k$-NN stores the training examples rather than minimizing a loss through an iterative
+optimization procedure. We used a fixed $k=5$ without tuning the neighbour count.
 
 \paragraph{Baseline and training procedure.}
 For comparison we implemented a \texttt{DummyClassifier} that predicts the most frequent
-label in each training fold. Both approaches are evaluated with a shared function that
+label in each training fold. All models are evaluated with a shared function that
 creates a fresh estimator for each fold, fits it on the training segments, and records
 predictions for the held-out segments. All five SVM fits converged. We save fold
 assignments, evaluation metrics, predictions, model settings, package versions, and
-confusion matrices to support reproducibility. We have not yet implemented a feature
-importance analysis, which is planned.
+confusion matrices to support reproducibility. Feature importance and ablation results are reported in Section~\ref{sec:ablation}.
 
 %------------------------------------------------------------------
 \section{Results and Evaluation}
@@ -232,12 +254,10 @@ importance analysis, which is planned.
 \subsection{Evaluation strategy}
 \label{sec:eval}
 
-We evaluate both models with five-fold stratified group cross-validation, keeping each
+We evaluate all models with five-fold stratified group cross-validation, keeping each
 participant's segments together and approximately preserving class proportions. We
 verified that training and validation participants never overlap, that both classes appear
-in every fold, and that every segment receives exactly one out-of-fold prediction. We do
-not yet have a separate test set, and no hyperparameters were tuned, so the results are
-preliminary. We report accuracy, balanced accuracy, and PD precision, recall and F1-score
+in every fold, and that every segment receives exactly one out-of-fold prediction.  We do not yet have a separate test set, and the tuning experiment in Section~\ref{sec:progress} reused folds we had already inspected, so the results are preliminary. We report accuracy, balanced accuracy, and PD precision, recall and F1-score
 (PD is the positive class), as means and standard deviations across the five folds.
 
 \subsection{Cross-validation results}
@@ -267,7 +287,7 @@ The SVM achieves 64.2\% $\pm$ 11.1\% accuracy, 61.7\% $\pm$ 8.8\% balanced accur
 PD precision, 47.4\% PD recall, and an F1-score of 0.530. This is a modest average
 improvement, with considerable variation across folds: fold accuracy ranges from 0.49 to
 0.76.
-
+Random Forest and $k$-NN did not improve on the SVM at segment level (balanced accuracy 0.580 and 0.588 versus 0.617), although $k$-NN had the highest participant-level accuracy (0.676; Table~\ref{tab:results}).
 The pooled confusion matrix shows 455 correctly classified healthy-control segments and
 198 correctly classified PD segments, alongside 140 false positives and 220 false
 negatives. The missed PD segments highlight the need to improve sensitivity. These are
@@ -318,47 +338,165 @@ for read text.
     (participant-level means).}
   \label{fig:boxplots}
 \end{figure*}
+\subsection{Feature ablation and permutation importance}
+\label{sec:ablation}
 
+To answer which acoustic characteristics matter most, we re-ran the untuned SVM
+on the same participant-grouped folds with subsets of the six features
+(Table~\ref{tab:ablation}) and computed permutation importance on the held-out
+folds (20 shuffles per feature and fold, scored by balanced accuracy;
+Figure~\ref{fig:ablation}).
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lc}
+\hline
+Features used & Bal.\ acc.\\
+\hline
+All six & 0.617\\
+LTAS Slope only & 0.613\\
+LTAS Tilt only & 0.550\\
+CPPS only & 0.519\\
+HNR only & 0.478\\
+Shimmer (dB) only & 0.477\\
+Shimmer (local) only & 0.471\\
+\hline
+Without local shimmer & 0.625\\
+Without LTAS Tilt & 0.586\\
+Without Shimmer (dB) and LTAS Tilt & 0.589\\
+\hline
+\end{tabular}
+\caption{SVM balanced accuracy (mean over 5 folds) for feature subsets.}
+\label{tab:ablation}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{ablation_and_importance.png}
+\caption{Left: balanced accuracy using one feature only (dashed line: all six
+features; dotted line: chance). Right: permutation importance on held-out folds.}
+\label{fig:ablation}
+\end{figure*}
+
+LTAS Slope alone (0.613) almost matches the full model (0.617), and it has the
+highest mean permutation importance (0.047, followed by HNR 0.042, LTAS Tilt
+0.026, Shimmer (dB) 0.023, CPPS 0.020 and local Shimmer 0.009). HNR and both
+shimmer features are at or below chance on their own (0.47--0.48), and removing
+local shimmer slightly improves the model (0.625), consistent with the strong
+correlation among HNR and the two shimmer measures ($r=0.96$ between the
+shimmer features). Removing LTAS Tilt lowers performance to 0.586. The
+importance ranking is unstable: LTAS Slope has a negative importance
+($-0.027$) in folds 4 and 5, and with 37 participants the differences between
+features are small relative to fold-to-fold variation. We therefore read the
+results as evidence that LTAS Slope carries most of the usable signal, and that
+the shimmer and HNR features are largely redundant, rather than as a precise
+ranking.
 %------------------------------------------------------------------
-\section{Feedback and Plans}
 
-\paragraph{Feedback received.}
-At the proposal stage, the TAs we consulted (Yasmin and Zizo) told us that speech data is
-acceptable as long as we clearly define which aspect of speech we analyse, that there is no
-required number of data points as long as we explain what the data represents, and that
-combining several data sources is allowed. We therefore focus on voice-quality measures
-(CPPS, HNR, shimmer, and LTAS) from 10-second segments.
-% TODO: add the feedback from the progress-report TA meeting here (what the TA said and how
-% it changes the plan). The assignment asks for feedback received "at any point before the due date".
 
-\paragraph{Plans.}
-Our initial results show that the SVM beats the majority baseline only modestly and misses
-more than half of the PD segments. We plan to:
-\begin{itemize}
-  \item implement Random Forest and $k$-Nearest Neighbours on the same participant-grouped
-    folds, so that all models are compared under identical conditions;
-  \item run a held-out permutation-importance analysis to answer which acoustic
-    characteristics matter most, accounting for correlated features such as the two
-    shimmer measures;
-  \item test whether removing redundant features (for example, one of the shimmer
-    features) helps;
-  \item try limited hyperparameter tuning and class weighting to improve PD recall, using
-    nested participant-grouped validation so that the outer folds stay untouched;
-  \item report participant-level results alongside segment-level results, since the
-    clinical question concerns a person rather than a 10-second clip, and compare models
-    trained separately on read text and spontaneous dialogue;
-  \item consider additional Praat features, and external data if access is granted, to
-    study generalization beyond this single dataset.
-\end{itemize}
+\section{Progress}
+\label{sec:progress}
+Our proposal planned a six-feature Praat pipeline, a baseline, an SVM, and a
+comparison with other classifiers. We completed all of these. Preprocessing
+produced 1{,}013 ten-second segments from 37 participants, and every model is
+evaluated on identical 5-fold participant-grouped splits so that no speaker
+appears in both training and validation data. In addition to the planned
+models we added a Random Forest and k-NN (Table~\ref{tab:results}), a nested
+tuning experiment for the SVM, a feature ablation with permutation importance
+(Section~\ref{sec:ablation}), and the error analysis below.
 
-\paragraph{Reflection.}
-The large fold-to-fold variation (fold accuracy from 0.49 to 0.76) shows how strongly the
-results depend on which few participants are in the validation set, so we will report
-variability for every model and avoid over-interpreting small differences. Keeping each
-participant within one fold was essential, since random segment-level splits would let a
-model recognise voices instead of PD. The weak participant-level result suggests that the
-current six features carry limited PD signal on their own, which motivates the feature
-analysis and the larger feature pool.
+\paragraph{Differences from the plan.} We did not apply data augmentation or
+automatic feature selection. Tuning did not help (below), so the final model
+is the untuned SVM. We have not yet extended the feature set beyond the six
+Praat features, which is the most likely route to improvement
+(Section~\ref{sec:errors}).
+
+\paragraph{Hyperparameter tuning.}
+To test whether the SVM was under-tuned, we ran a nested participant-grouped
+cross-validation (5 outer, 3 inner folds), searching
+$C\in\{0.1,1,10,100\}$, $\gamma\in\{\text{scale},0.01,0.1,1\}$ and class
+weighting (none or balanced), selecting on balanced accuracy. Tuning did not
+improve on the untuned SVM (accuracy 0.642, balanced accuracy 0.617): the
+tuned model reached 0.603 and 0.575 without class weights, and 0.609 and
+0.604 with balanced weights. Balanced weights raised PD recall from 0.474 to
+0.579 and participant-level accuracy from 0.622 to 0.649, so they trade
+overall accuracy for fewer missed PD segments. The selected $C$ varied from
+0.1 to 100 across folds, which suggests the small dataset does not support a
+stable optimum. Because the outer folds had been inspected before tuning, we
+treat this as exploratory evidence rather than a final estimate.
+
+\begin{table}[t]
+\centering\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\hline
+Model & Acc. & Bal.\ acc. & PD recall & Part.\ acc.\\
+\hline
+Majority baseline & 0.587 & 0.500 & 0.000 & 0.568\\
+SVM (untuned)     & \textbf{0.642} & \textbf{0.617} & 0.474 & 0.622\\
+Random Forest     & 0.604 & 0.580 & 0.446 & 0.622\\
+k-NN              & 0.609 & 0.588 & 0.469 & \textbf{0.676}\\
+Tuned SVM (balanced) & 0.609 & 0.604 & \textbf{0.579} & 0.649\\
+\hline
+\end{tabular}
+\caption{Mean over 5 participant-grouped folds. Part.\ acc.\ is accuracy
+after majority vote over each participant's segments.}
+\label{tab:results}
+\end{table}
+
+\section{Error Analysis}
+\label{sec:errors}
+We analysed out-of-fold predictions of the SVM, Random Forest and k-NN,
+labelling each participant by the majority vote of their segments.
+
+\paragraph{Errors concentrate in the same participants.}
+15 of 21 healthy participants are classified correctly by all three models,
+while 9 of 37 participants are misclassified by all three. Seven of these are
+PD participants (IDs 2, 4, 6, 16, 27, 32, 34), i.e.\ 7 of 16 PD participants
+are missed by every model and only 5 are found by all three. The two healthy
+participants wrongly flagged by every model are IDs 0 and 14. Because the
+three algorithms fail on largely the same people, the limit appears to lie in
+the features rather than the classifier.
+
+\paragraph{Missed PD participants look like healthy controls.}
+Expressing each participant's mean features as a z-score relative to the
+healthy controls (Figure~\ref{fig:errorgroups}), PD participants that the
+models find have clearly shifted values (CPPS $-1.44$, LTAS Slope $-2.33$,
+LTAS Tilt $+0.89$), whereas those missed by all models are close to the
+healthy mean (CPPS $-0.41$, LTAS Slope $-0.37$, LTAS Tilt $-0.05$). The two
+healthy false alarms show the opposite pattern: high shimmer ($+1.2$) and
+very low LTAS Slope ($-2.1$), i.e.\ PD-like values. These participants cannot
+be separated using the six features. A plausible explanation is milder
+disease or speech characteristics not captured by these measures, but we did
+not have severity labels in our feature table and have not tested this.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{error_group_zscores.png}
+\caption{Mean participant feature z-scores (relative to healthy controls) by
+error group.}
+\label{fig:errorgroups}
+\end{figure}
+
+\paragraph{Task effects.}
+All models detect PD better in reading (RT) than in spoken dialogue (SD). For
+the SVM, PD recall is 0.556 on RT and 0.400 on SD, with accuracy 0.655 and
+0.634. Random Forest and k-NN show the same direction (recall 0.495/0.400 and
+0.500/0.441). For 7 of 37 participants the SVM's two recordings receive
+different participant-level labels, so a single 10-second recording is an
+unstable basis for a decision.
+
+\paragraph{Class imbalance and thresholds.}
+All models miss more PD than healthy segments (SVM PD recall 0.474 versus
+healthy specificity 0.77), and balanced class weights shift this trade-off
+(Section~\ref{sec:progress}). Which error is more acceptable depends on use:
+for screening, missed PD cases are likely costlier than false alarms.
+
+\paragraph{Limitations.} With 37 participants, a single participant changes
+participant-level accuracy by about 2.7 points, and the per-fold standard
+deviation of segment accuracy is about 0.10. Differences between models of a
+few points should therefore not be over-interpreted.
+
 
 %------------------------------------------------------------------
 \section*{Team Contributions}
@@ -368,12 +506,10 @@ including splitting the recordings and running Praat on the segments. He also wr
 introduction and the dataset and feature-extraction sections of this report.
 
 \textbf{Momina} helped develop and implement the SVM classification pipeline, including
-data cleaning, participant-separated cross-validation, and the majority-class baseline. She
+data cleaning, participant-separated cross-validation,the majority-class baseline, and the SVM, Random Forest, and k-NN comparisons. She
 also helped write and refine the progress report.
 
-\textbf{Yara} carried out the exploratory analysis of the features and of the SVM
-predictions (PD versus HC feature comparison, participant-level and task-level results),
-wrote the corresponding results subsection, and merged the report sections in \LaTeX.
+\textbf{Yara} carried out the exploratory feature analysis, the feature ablation and permutation importance, and the cross-model error analysis, and merged the report in \LaTeX.
 
 \bibliography{custom}
 

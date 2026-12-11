@@ -1,0 +1,16 @@
+outer_fold,model,C,gamma,class_weight,inner_best_balanced_accuracy
+1,Tuned SVM (unweighted),1.0,0.01,None,0.5781477518303281
+1,Tuned SVM (balanced),1.0,0.01,balanced,0.6033787014287852
+1,Tuned SVM (weight selected),1.0,0.01,balanced,0.6033787014287852
+2,Tuned SVM (unweighted),10.0,1.0,None,0.5806110125455001
+2,Tuned SVM (balanced),0.1,scale,balanced,0.60163250292095
+2,Tuned SVM (weight selected),0.1,scale,balanced,0.60163250292095
+3,Tuned SVM (unweighted),1.0,0.01,None,0.6021123715066102
+3,Tuned SVM (balanced),1.0,0.01,balanced,0.6335010014789012
+3,Tuned SVM (weight selected),1.0,0.01,balanced,0.6335010014789012
+4,Tuned SVM (unweighted),10.0,0.01,None,0.6934298865379813
+4,Tuned SVM (balanced),10.0,0.01,balanced,0.6963634408807273
+4,Tuned SVM (weight selected),10.0,0.01,balanced,0.6963634408807273
+5,Tuned SVM (unweighted),100.0,0.01,None,0.6209587884919744
+5,Tuned SVM (balanced),100.0,0.01,balanced,0.6428652211284954
+5,Tuned SVM (weight selected),100.0,0.01,balanced,0.6428652211284954
